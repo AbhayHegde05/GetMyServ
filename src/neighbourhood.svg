@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 190" fill="none" role="img" aria-labelledby="nb-title">
+  <title id="nb-title">Illustrated neighbourhood with a green map pin</title>
+  <!-- Calm background hills -->
+  <path d="M0 156C60 124 126 132 188 144C254 157 328 110 420 132V190H0V156Z" fill="#D9EAE0" />
+  <path d="M0 168C84 146 164 162 248 152C318 144 374 152 420 144V190H0V168Z" fill="#C7DFD1" />
+
+  <!-- Quiet distant skyline blocks -->
+  <g fill="#E3F1E9" stroke="#C5DBD0" stroke-width="1">
+    <rect x="44" y="88" width="28" height="62" rx="3" />
+    <rect x="78" y="102" width="24" height="48" rx="3" />
+    <rect x="308" y="92" width="32" height="58" rx="3" />
+    <rect x="346" y="76" width="28" height="74" rx="3" />
+  </g>
+  <!-- Soft clouds -->
+  <g fill="#FFFFFF" opacity="0.9">
+    <path d="M72 48a10 10 0 0 1 13-7 15 15 0 0 1 26-3 10 10 0 0 1 16 10H72Z" />
+    <path d="M294 42a8 8 0 0 1 11-5 12 12 0 0 1 21-2 8 8 0 0 1 12 7h-44Z" />
+  </g>
+
+  <!-- Subtle lane / road -->
+  <path d="M0 176C110 160 225 182 420 166V190H0V176Z" fill="#F1F5F2" />
+  <path d="M0 176C110 160 225 182 420 166" stroke="#C8D6CE" stroke-width="1.5" />
+
+  <!-- Left house -->
+  <g>
+    <rect x="52" y="114" width="66" height="50" rx="2" fill="#FFFFFF" stroke="#B7CBBF" stroke-width="1.5" />
+    <path d="M44 116L85 84L126 116H44Z" fill="#2A7562" />
+    <rect x="65" y="128" width="14" height="16" rx="1.5" fill="#E3F1E9" stroke="#8FB4A3" stroke-width="1" />
+    <rect x="91" y="136" width="15" height="28" rx="1.5" fill="#14604E" />
+  </g>
+
+  <!-- Centre featured house -->
+  <g>
+    <rect x="148" y="96" width="104" height="70" rx="2" fill="#FFFFFF" stroke="#9EB9AC" stroke-width="1.5" />
+    <path d="M136 99L200 54L264 99H136Z" fill="#152F29" />
+    <rect x="163" y="114" width="18" height="20" rx="2" fill="#E3F1E9" stroke="#8FB4A3" stroke-width="1" />
+    <rect x="219" y="114" width="18" height="20" rx="2" fill="#E3F1E9" stroke="#8FB4A3" stroke-width="1" />
+    <rect x="191" y="130" width="18" height="36" rx="2" fill="#14604E" />
+    <circle cx="204" cy="149" r="1.8" fill="#E3F1E9" />
+  </g>
+
+  <!-- Right house -->
+  <g>
+    <rect x="278" y="112" width="76" height="52" rx="2" fill="#FFFFFF" stroke="#B7CBBF" stroke-width="1.5" />
+    <path d="M270 114L316 82L362 114H270Z" fill="#C48668" />
+    <rect x="292" y="126" width="16" height="16" rx="1.5" fill="#F2E8E2" stroke="#C9A899" stroke-width="1" />
+    <rect x="322" y="134" width="16" height="30" rx="1.5" fill="#14604E" />
+  </g>
+
+  <!-- Trees -->
+  <g>
+    <rect x="27" y="138" width="4" height="28" rx="2" fill="#4D665C" />
+    <circle cx="29" cy="128" r="16" fill="#90C0AA" />
+    <rect x="131" y="142" width="4" height="24" rx="2" fill="#4D665C" />
+    <circle cx="133" cy="134" r="13" fill="#6EA68E" />
+    <rect x="263" y="144" width="4" height="22" rx="2" fill="#4D665C" />
+    <circle cx="265" cy="135" r="12" fill="#82B8A0" />
+    <rect x="383" y="132" width="4" height="34" rx="2" fill="#4D665C" />
+    <circle cx="385" cy="120" r="18" fill="#6EA68E" />
+  </g>
+
+  <!-- Subtle dotted path accent -->
+  <path d="M124 176C150 166 178 171 200 166" stroke="#14604E" stroke-width="1.5" stroke-dasharray="3 4" opacity="0.6" />
+
+  <!-- Crisp map pin above the centre house -->
+  <g transform="translate(200 44)">
+    <path d="M0 16C-6 8-18-4-18-17a18 18 0 1 1 36 0C18-4 6 8 0 16Z" fill="#14604E" stroke="#F8FAF8" stroke-width="3" />
+    <circle cx="0" cy="-17" r="6.5" fill="#FFFFFF" />
+  </g>
+</svg>

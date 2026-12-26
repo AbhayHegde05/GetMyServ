@@ -1,0 +1,27 @@
+{
+  "name": "service-providers",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "build": "vite build",
+    "start": "npm run build && node server.js",
+    "test": "node --test",
+    "counts": "node counts.js",
+    "test:ui": "node qa/run-ui.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/plus-jakarta-sans": "6.0.0",
+    "express": "5.3.0",
+    "lucide-react": "0.468.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "vite": "7.3.8"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}

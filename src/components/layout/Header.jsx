@@ -9,7 +9,7 @@ const NAV_ITEMS = [
   { id: 'contact', label: 'Contact', href: '#contact' }
 ];
 
-export function Header({ route, savedCount }) {
+export function Header({ route, savedCount, onNavigate }) {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -26,10 +26,26 @@ export function Header({ route, savedCount }) {
     setMenuOpen(false);
   }, [route]);
 
+  function handleNavClick(event, targetRoute) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+      return;
+    }
+    if (onNavigate) {
+      event.preventDefault();
+      setMenuOpen(false);
+      onNavigate(targetRoute);
+    }
+  }
+
   return (
     <header className={scrolled ? 'site-header is-scrolled' : 'site-header'}>
       <div className="container header-inner">
-        <a className="brand" href="#home" aria-label="GetMyServ home">
+        <a
+          className="brand"
+          href="#home"
+          aria-label="GetMyServ home"
+          onClick={(e) => handleNavClick(e, 'home')}
+        >
           <BrandMark />
           <span className="brand-name">
             GetMy<span>Serv</span>
@@ -46,6 +62,7 @@ export function Header({ route, savedCount }) {
                 href={item.href}
                 className={isActive ? 'nav-link active' : 'nav-link'}
                 aria-current={isActive ? 'page' : undefined}
+                onClick={(e) => handleNavClick(e, item.id)}
               >
                 <span>{item.label}</span>
                 {showCount && (
@@ -63,6 +80,7 @@ export function Header({ route, savedCount }) {
             href="#saved"
             className={savedCount > 0 ? 'header-saved-shortcut has-items' : 'header-saved-shortcut'}
             aria-label={savedCount > 0 ? `Saved providers (${savedCount})` : 'Saved providers'}
+            onClick={(e) => handleNavClick(e, 'saved')}
           >
             <Heart size={17} strokeWidth={1.9} aria-hidden="true" />
             {savedCount > 0 && <span>{savedCount}</span>}
@@ -92,7 +110,7 @@ export function Header({ route, savedCount }) {
                 href={item.href}
                 className={isActive ? 'mobile-nav-link active' : 'mobile-nav-link'}
                 aria-current={isActive ? 'page' : undefined}
-                onClick={() => setMenuOpen(false)}
+                onClick={(e) => handleNavClick(e, item.id)}
               >
                 <span>{item.label}</span>
                 {showCount && <span className="nav-count">{savedCount}</span>}

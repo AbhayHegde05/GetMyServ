@@ -12,6 +12,8 @@ import { HomeView } from './components/home/HomeView.jsx';
 import { ProviderCard } from './components/providers/ProviderCard.jsx';
 import { ProviderDialog } from './components/providers/ProviderDialog.jsx';
 import { ContactView } from './components/contact/ContactView.jsx';
+import { TopProgressBar, LoadingTransition } from './components/shared/LoadingTransition.jsx';
+import { NotFoundView } from './components/shared/NotFoundView.jsx';
 import {
   EmptySavedIllustration,
   EmptySearchIllustration,
@@ -20,17 +22,29 @@ import {
 
 const ROUTES = new Set(['home', 'providers', 'saved', 'contact']);
 
-function getRouteFromHash(hash = window.location.hash) {
+function isKnownPathname(pathname = window.location.pathname) {
+  return pathname === '/' || pathname === '' || pathname === '/index.html';
+}
+
+function getRouteFromLocation(pathname = window.location.pathname, hash = window.location.hash) {
+  if (!isKnownPathname(pathname)) return 'notfound';
   const cleaned = String(hash || '').replace(/^#/, '').toLowerCase();
+  if (!cleaned) return 'home';
   if (ROUTES.has(cleaned)) return cleaned;
-  return 'home';
+  return 'notfound';
+}
+
+function getRequestedPath(pathname = window.location.pathname, hash = window.location.hash) {
+  if (!isKnownPathname(pathname)) return pathname;
+  const cleaned = String(hash || '').replace(/^#/, '');
+  return cleaned ? `#${cleaned}` : pathname;
 }
 
 function shouldShowInitialSplash() {
   if (typeof window === 'undefined') return false;
+  if (getRouteFromLocation() !== 'home') return false;
   const rawHash = window.location.hash.replace(/^#/, '').toLowerCase();
-  const isDirectSectionLink = rawHash === 'providers' || rawHash === 'saved' || rawHash === 'contact';
-  if (isDirectSectionLink) return false;
+  if (rawHash === 'providers' || rawHash === 'saved' || rawHash === 'contact') return false;
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     return false;
   }
@@ -52,7 +66,8 @@ function runViewTransition(update) {
 }
 
 export function App() {
-  const [route, setRoute] = useState(() => getRouteFromHash());
+  const [route, setRoute] = useState(() => getRouteFromLocation());
+  const [requestedPath, setRequestedPath] = useState(() => getRequestedPath());
   const [showSplash, setShowSplash] = useState(() => shouldShowInitialSplash());
   const [providers, setProviders] = useState([]);
   const [status, setStatus] = useState('loading');
@@ -62,7 +77,23 @@ export function App() {
   const [savedIds, setSavedIds] = useState(() => readSavedIds());
   const [selectedProvider, setSelectedProvider] = useState(null);
   const [contactProviderId, setContactProviderId] = useState(null);
+  const [isTransitioning, setIsTransitioning] = useState(false);
   const lastTriggerRef = useRef(null);
+  const transitionTimerRef = useRef(null);
+
+  const pulseProgress = useCallback(() => {
+    setIsTransitioning(true);
+    if (transitionTimerRef.current) window.clearTimeout(transitionTimerRef.current);
+    transitionTimerRef.current = window.setTimeout(() => {
+      setIsTransitioning(false);
+    }, 320);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (transitionTimerRef.current) window.clearTimeout(transitionTimerRef.current);
+    };
+  }, []);
 
   const dismissSplash = useCallback(() => {
     setShowSplash(false);
@@ -74,16 +105,22 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    function handleHashChange() {
-      const next = getRouteFromHash();
+    function syncLocation() {
+      const next = getRouteFromLocation();
+      setRequestedPath(getRequestedPath());
+      pulseProgress();
       runViewTransition(() => {
         setRoute(next);
       });
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
-    window.addEventListener('hashchange', handleHashChange);
-    return () => window.removeEventListener('hashchange', handleHashChange);
-  }, []);
+    window.addEventListener('hashchange', syncLocation);
+    window.addEventListener('popstate', syncLocation);
+    return () => {
+      window.removeEventListener('hashchange', syncLocation);
+      window.removeEventListener('popstate', syncLocation);
+    };
+  }, [pulseProgress]);
 
   const loadProviders = useCallback(async () => {
     setStatus('loading');
@@ -146,15 +183,27 @@ export function App() {
     setCategory('');
   }
 
-  function navigateToProviders(selectedCategory = '') {
+  function navigateToRoute(targetRoute, options = {}) {
+    const hash = `#${targetRoute}`;
+    if (!isKnownPathname()) {
+      window.history.pushState(null, '', `/${hash}`);
+    } else if (window.location.hash !== hash) {
+      window.history.pushState(null, '', hash);
+    }
+    pulseProgress();
     runViewTransition(() => {
-      setQuery('');
-      setCategory(selectedCategory);
-      setSort('default');
-      setRoute('providers');
+      if (options.resetFilters) {
+        setQuery('');
+        setCategory(options.category ?? '');
+        setSort('default');
+      }
+      setRoute(targetRoute);
     });
-    window.location.hash = '#providers';
     window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  function navigateToProviders(selectedCategory = '') {
+    navigateToRoute('providers', { resetFilters: true, category: selectedCategory });
   }
 
   function toggleSaved(id) {
@@ -204,13 +253,18 @@ export function App() {
 
   return (
     <div className="app-shell">
+      <TopProgressBar active={status === 'loading' || isTransitioning} />
       {showSplash && <SplashScreen onDismiss={dismissSplash} />}
 
       <a className="skip-link" href="#main-content">
         Skip to main content
       </a>
 
-      <Header route={route} savedCount={validSavedCount} />
+      <Header
+        route={route}
+        savedCount={validSavedCount}
+        onNavigate={(target) => navigateToRoute(target)}
+      />
 
       <main id="main-content" className="main-content">
         {route === 'home' && (
@@ -302,19 +356,22 @@ export function App() {
               )}
 
               {status === 'loading' && (
-                <div className="providers-grid" role="status" aria-label="Loading service providers">
-                  {[0, 1, 2, 3, 4, 5].map((i) => (
-                    <div key={i} className="skeleton-card">
-                      <div className="skeleton-visual skeleton-shimmer" />
-                      <div className="skeleton-lines">
-                        <div className="skeleton-line w-40 skeleton-shimmer" />
-                        <div className="skeleton-line w-70 skeleton-shimmer" />
-                        <div className="skeleton-line w-90 skeleton-shimmer" />
-                        <div className="skeleton-line w-50 skeleton-shimmer" />
+                <>
+                  <LoadingTransition label="Preparing local listings…" />
+                  <div className="providers-grid" aria-hidden="true">
+                    {[0, 1, 2].map((i) => (
+                      <div key={i} className="skeleton-card">
+                        <div className="skeleton-visual skeleton-shimmer" />
+                        <div className="skeleton-lines">
+                          <div className="skeleton-line w-40 skeleton-shimmer" />
+                          <div className="skeleton-line w-70 skeleton-shimmer" />
+                          <div className="skeleton-line w-90 skeleton-shimmer" />
+                          <div className="skeleton-line w-50 skeleton-shimmer" />
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                </>
               )}
 
               {status === 'error' && (
@@ -396,9 +453,17 @@ export function App() {
             onRetry={loadProviders}
           />
         )}
+
+        {route === 'notfound' && (
+          <NotFoundView
+            requestedPath={requestedPath}
+            onGoHome={() => navigateToRoute('home')}
+            onExploreProviders={() => navigateToProviders('')}
+          />
+        )}
       </main>
 
-      <Footer />
+      <Footer onNavigate={(target) => navigateToRoute(target)} />
 
       {selectedProvider && (
         <ProviderDialog

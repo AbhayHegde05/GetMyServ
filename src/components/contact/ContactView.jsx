@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Eye, CheckCircle2, ArrowLeft } from 'lucide-react';
 import { ContactIllustration, ErrorIllustration } from '../illustrations/EditorialIllustrations.jsx';
+import { LoadingTransition } from '../shared/LoadingTransition.jsx';
 
 const MAX_NAME = 80;
 const MAX_PHONE = 20;
@@ -117,9 +118,7 @@ export function ContactView({ providers, status, preselectedProviderId, onRetry 
 
           <div className="contact-right">
             {status === 'loading' && (
-              <div className="state-card" role="status">
-                <p>Loading provider list…</p>
-              </div>
+              <LoadingTransition label="Loading provider list…" />
             )}
 
             {status === 'error' && (

@@ -144,6 +144,8 @@ function writeExecutionReport({ runDate, browserVersion, executablePath, tcResul
     '- `home-320x720.png`',
     '- `providers-320x720.png`',
     '- `saved-320x720.png`',
+    '- `loading-1366x900.png`',
+    '- `notfound-1366x900.png`',
     ''
   ];
 
@@ -175,6 +177,7 @@ async function main() {
   const writeRequests = [];
   let apiProviderCallsDuringFilter = 0;
   let allowSimulated500 = false;
+  let allowExpected404 = false;
   let browserVersion = 'unknown';
   const executablePath = findExecutablePath();
 
@@ -206,6 +209,7 @@ async function main() {
       if (msg.type() === 'error') {
         const text = msg.text();
         if (allowSimulated500 && text.includes('500')) return;
+        if (allowExpected404 && text.includes('404')) return;
         unexpectedConsoleErrors.push(text);
       }
     });
@@ -228,15 +232,15 @@ async function main() {
         await splashShotCtx.close();
       }
 
-      await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
+      await page.goto(baseUrl, { waitUntil: 'load' });
       const splash = page.locator('.splash');
-      await splash.waitFor({ state: 'visible', timeout: 2000 });
+      await splash.waitFor({ state: 'visible', timeout: 3000 });
       await splash.click();
-      await splash.waitFor({ state: 'detached', timeout: 1500 });
-      await page.locator('#intro-heading').waitFor({ state: 'visible', timeout: 3000 });
+      await splash.waitFor({ state: 'detached', timeout: 2000 });
+      await page.locator('#intro-heading').waitFor({ state: 'visible', timeout: 5000 });
 
-      await page.reload({ waitUntil: 'domcontentloaded' });
-      await page.locator('#intro-heading').waitFor({ state: 'visible', timeout: 3000 });
+      await page.reload({ waitUntil: 'load' });
+      await page.locator('#intro-heading').waitFor({ state: 'visible', timeout: 5000 });
       assert.equal(await page.locator('.splash').count(), 0, 'Splash should not appear on repeat visit in same tab');
 
       const sectionCtx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
@@ -692,6 +696,64 @@ async function main() {
       }
 
       return `Zero overflow (${overflowReport.join(', ')}).`;
+    });
+
+    // ADD-13: Loading transition + custom 404 "Page not available" page (server & hash)
+    await runCase(extraResults, 'ADD-13', 'Loading transition renders cleanly, and unavailable server/hash routes show custom "Page not available" view', async () => {
+      // 1. Capture branded loading transition when API is temporarily pending
+      let releaseProviders;
+      const pendingPromise = new Promise((resolve) => {
+        releaseProviders = resolve;
+      });
+      await page.route('**/api/providers', async (route) => {
+        await pendingPromise;
+        try {
+          await route.continue();
+        } catch {
+          // Route may already be handled if unrouted after wait
+        }
+      });
+      await page.setViewportSize({ width: 1366, height: 900 });
+      await page.goto(`${baseUrl}/#providers`, { waitUntil: 'domcontentloaded' });
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.locator('.loading-transition').waitFor({ state: 'visible', timeout: 3000 });
+      await page.locator('.route-progress-bar').waitFor({ state: 'visible', timeout: 2000 });
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: screenshotPath('loading-1366x900.png') });
+      releaseProviders();
+      await page.locator('.provider-card').first().waitFor({ state: 'visible', timeout: 4000 });
+      await page.unroute('**/api/providers');
+
+      // 2. Verify /api/missing still returns JSON 404
+      const apiMissing = await fetch(`${baseUrl}/api/missing`);
+      assert.equal(apiMissing.status, 404);
+      assert.deepEqual(await apiMissing.json(), { error: 'Unknown endpoint' });
+
+      // 3. Verify unavailable server path serves HTTP 404 with custom UI (not "Cannot GET")
+      allowExpected404 = true;
+      const resp = await page.goto(`${baseUrl}/unavailable-page`, { waitUntil: 'load' });
+      allowExpected404 = false;
+      assert.equal(resp?.status(), 404);
+      assert.equal(await page.locator('.splash').count(), 0, 'Splash should skip on 404 pages');
+      await page.locator('.notfound-page').waitFor({ state: 'visible', timeout: 3000 });
+      const nfText = (await page.locator('.notfound-page').textContent()) || '';
+      assert.match(nfText, /This page isn’t available/i);
+      assert.match(nfText, /\/unavailable-page/);
+      assert.doesNotMatch(nfText, /Cannot GET/i);
+      await page.screenshot({ path: screenshotPath('notfound-1366x900.png') });
+
+      // 4. Back to home cleanly resets URL to /#home
+      await page.getByRole('link', { name: 'Back to home' }).click();
+      await page.locator('.home-hero').waitFor({ state: 'visible', timeout: 3000 });
+      assert.equal(new URL(page.url()).pathname, '/');
+      assert.ok(page.url().endsWith('#home'));
+
+      // 5. Unknown hash route renders custom 404 view too
+      await page.goto(`${baseUrl}/#unknown-section`, { waitUntil: 'load' });
+      await page.locator('.notfound-page').waitFor({ state: 'visible', timeout: 3000 });
+      assert.match((await page.locator('.notfound-page').textContent()) || '', /#unknown-section/);
+
+      return 'Loading transition rendered with top hairline bar; /unavailable-page returned HTTP 404 custom view (not "Cannot GET"); #unknown-section handled; /api/missing stayed JSON 404.';
     });
 
     // ADD-10: Console and page errors

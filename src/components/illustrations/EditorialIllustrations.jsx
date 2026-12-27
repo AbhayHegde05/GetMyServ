@@ -204,6 +204,71 @@ export function ContactIllustration() {
 }
 
 /**
+ * Miniature closed cottage door, wooden signpost & wandering terracotta pin
+ * for the custom 404 "Page not available" view.
+ */
+export function NotFoundIllustration() {
+  return (
+    <svg className="notfound-illustration" viewBox="0 0 320 230" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <filter id="nf-shadow" x="-15%" y="-15%" width="130%" height="140%">
+          <feDropShadow dx="0" dy="10" stdDeviation="12" floodColor="#173D34" floodOpacity="0.1" />
+        </filter>
+      </defs>
+
+      {/* Soft ground shadow */}
+      <ellipse cx="160" cy="196" rx="118" ry="15" fill="#173D34" opacity="0.1" />
+
+      {/* Quiet background hills */}
+      <path d="M54 190C76 156 122 162 160 172C206 184 242 150 268 190H54Z" fill="#DCE5D9" />
+
+      {/* Winding dashed garden path leading to nowhere */}
+      <path d="M128 194C138 176 176 176 182 158" stroke="#B9CBB5" strokeWidth="4" strokeDasharray="6 6" strokeLinecap="round" fill="none" />
+
+      {/* Small miniature cottage in background */}
+      <g transform="translate(88, 72)" filter="url(#nf-shadow)">
+        <rect x="0" y="42" width="112" height="76" rx="8" fill="#FCFBF7" stroke="#E4E5DE" />
+        <polygon points="-12,46 56,-2 124,46" fill="#C87A57" />
+        <polygon points="-12,46 56,-2 56,12 -4,52" fill="#B56544" opacity="0.45" />
+        {/* Closed arched doorway */}
+        <path d="M40 118V82C40 73 47 66 56 66C65 66 72 73 72 82V118H40Z" fill="#173D34" />
+        <circle cx="64" cy="95" r="2.8" fill="#EADCC6" />
+        {/* Quiet round attic window */}
+        <circle cx="56" cy="40" r="10" fill="#DDE8EC" stroke="#B9CBB5" strokeWidth="2.5" />
+      </g>
+
+      {/* Wooden direction signpost */}
+      <g transform="translate(216, 86)" filter="url(#nf-shadow)">
+        <rect x="14" y="18" width="8" height="90" rx="3" fill="#9D7854" />
+        <path d="M-2 24H38L48 34L38 44H-2Z" fill="#DFC4A1" />
+        <path d="M-4 50H32L-14 60L-4 70H32Z" fill="#C9A278" opacity="0" />
+        <path d="M36 52H-6L-16 62L-6 72H36Z" fill="#EADCC6" />
+        <circle cx="18" cy="18" r="5" fill="#8E6945" />
+        <text x="15" y="38" fill="#173D34" fontSize="12" fontWeight="700" fontFamily="sans-serif">?</text>
+      </g>
+
+      {/* Floating lost terracotta location pin */}
+      <g transform="translate(158, 38)" filter="url(#nf-shadow)">
+        <path
+          d="M0 24C-7 13-18 0-18-13a18 18 0 1 1 36 0C18 0 7 13 0 24Z"
+          fill="#C87A57"
+          stroke="#FFFFFF"
+          strokeWidth="3.5"
+        />
+        <circle cx="0" cy="-13" r="6" fill="#F7F5EF" />
+      </g>
+
+      {/* Miniature tree */}
+      <g transform="translate(48, 128)">
+        <rect x="15" y="30" width="5" height="32" rx="2" fill="#8E6945" />
+        <circle cx="17.5" cy="22" r="20" fill="#7D9982" />
+        <circle cx="28" cy="18" r="12" fill="#9AB39B" />
+      </g>
+    </svg>
+  );
+}
+
+/**
  * Miniature open wooden keepsake box with a terracotta heart bookmark.
  */
 export function EmptySavedIllustration() {

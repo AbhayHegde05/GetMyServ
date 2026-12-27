@@ -1,0 +1,407 @@
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-porcelain);
+}
+
+.main-content {
+  flex: 1;
+}
+
+/* ============================================================
+   Splash Screen — Architectural line-drawing brand reveal
+   ============================================================ */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 250;
+  display: grid;
+  place-items: center;
+  background: var(--bg-porcelain);
+  cursor: pointer;
+  transition: opacity 420ms var(--ease-out), transform 420ms var(--ease-out);
+}
+
+.splash.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.splash-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.splash-logo-svg {
+  width: 82px;
+  height: 82px;
+  overflow: visible;
+}
+
+.splash-stroke-roof {
+  stroke-dasharray: 90;
+  stroke-dashoffset: 90;
+  animation: drawLine 650ms var(--ease-out) 60ms forwards;
+}
+
+.splash-stroke-walls {
+  stroke-dasharray: 110;
+  stroke-dashoffset: 110;
+  animation: drawLine 650ms var(--ease-out) 220ms forwards;
+}
+
+.splash-pin {
+  opacity: 0;
+  transform: translateY(-10px) scale(0.86);
+  transform-origin: 24px 27px;
+  animation: pinSettle 560ms var(--ease-out) 540ms forwards;
+}
+
+.splash-wordmark {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  color: var(--ink);
+  opacity: 0;
+  transform: translateY(8px);
+  animation: wordmarkReveal 520ms var(--ease-out) 700ms forwards;
+}
+
+.splash-wordmark-accent {
+  color: var(--forest);
+}
+
+@keyframes drawLine {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes pinSettle {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.86);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(1.5px) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes wordmarkReveal {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ============================================================
+   Navigation — Minimal & quietly floating on scroll
+   ============================================================ */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  background: rgba(247, 245, 239, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid transparent;
+  transition:
+    background-color var(--dur-mid) var(--ease-soft),
+    border-color var(--dur-mid) var(--ease-soft),
+    box-shadow var(--dur-mid) var(--ease-soft);
+}
+
+.site-header.is-scrolled {
+  background: rgba(251, 249, 244, 0.92);
+  border-bottom-color: var(--border);
+  box-shadow: var(--shadow-nav);
+}
+
+.header-inner {
+  min-height: 74px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.brand-mark-svg {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.brand:hover .brand-mark-svg {
+  transform: scale(1.04);
+}
+
+.brand-name {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  color: var(--ink);
+}
+
+.brand-name span {
+  color: var(--forest);
+}
+
+.site-nav {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.nav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  font-size: 14.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--muted);
+  white-space: nowrap;
+  transition: color var(--dur-fast) var(--ease-soft);
+}
+
+.nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2px;
+  height: 1.5px;
+  background: var(--forest);
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform var(--dur-mid) var(--ease-out);
+}
+
+.nav-link:hover {
+  color: var(--ink);
+}
+
+.nav-link.active {
+  color: var(--forest);
+  font-weight: 650;
+}
+
+.nav-link.active::after {
+  transform: scaleX(1);
+}
+
+.nav-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--terracotta);
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.header-saved-shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  transition:
+    background-color var(--dur-fast) var(--ease-soft),
+    border-color var(--dur-fast) var(--ease-soft),
+    color var(--dur-fast) var(--ease-soft);
+}
+
+.header-saved-shortcut:hover {
+  background: var(--bg-sage-soft);
+  border-color: var(--border);
+  color: var(--forest);
+}
+
+.header-saved-shortcut.has-items {
+  color: var(--forest);
+}
+
+.header-saved-shortcut.has-items svg {
+  color: var(--terracotta);
+  fill: var(--terracotta);
+}
+
+.nav-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mobile-menu-btn {
+  display: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  background: var(--surface-warm);
+}
+
+.mobile-nav-panel {
+  display: none;
+}
+
+/* ============================================================
+   Footer — Minimal & warm
+   ============================================================ */
+.site-footer {
+  border-top: 1px solid var(--border);
+  background: var(--bg-ivory);
+  margin-top: auto;
+}
+
+.footer-inner {
+  padding: 28px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px 28px;
+}
+
+.footer-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.footer-brand .brand-mark-svg {
+  width: 26px;
+  height: 26px;
+}
+
+.footer-wordmark {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.footer-links {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.footer-links a:hover {
+  color: var(--forest);
+}
+
+.footer-note {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* ============================================================
+   Responsive Navigation
+   ============================================================ */
+@media (max-width: 767px) {
+  .header-inner {
+    min-height: 64px;
+    gap: 12px;
+  }
+
+  .site-nav {
+    display: none;
+  }
+
+  .header-saved-shortcut {
+    padding: 0 8px;
+    height: 36px;
+  }
+
+  .mobile-menu-btn {
+    display: grid;
+  }
+
+  .mobile-nav-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 16px 16px;
+    background: var(--surface-warm);
+    border-top: 1px solid var(--border);
+    box-shadow: 0 12px 28px rgba(23, 61, 52, 0.08);
+  }
+
+  .mobile-nav-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 8px;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--ink-soft);
+    border-bottom: 1px solid var(--divider);
+  }
+
+  .mobile-nav-link:last-child {
+    border-bottom: none;
+  }
+
+  .mobile-nav-link.active {
+    color: var(--forest);
+    font-weight: 700;
+  }
+
+  .footer-inner {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 24px 0;
+    gap: 12px;
+  }
+
+  .footer-links {
+    flex-wrap: wrap;
+    gap: 14px 20px;
+  }
+}
+
+@media (max-width: 390px) {
+  .brand-name {
+    font-size: 17px;
+  }
+
+  .brand-mark-svg {
+    width: 30px;
+    height: 30px;
+  }
+}

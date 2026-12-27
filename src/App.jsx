@@ -1,15 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
-  Search, LayoutGrid, ArrowDownWideNarrow, ChevronDown, ArrowRight, RotateCcw
+  Search, LayoutGrid, ArrowDownWideNarrow, ChevronDown, ArrowUpRight, RotateCcw
 } from 'lucide-react';
-import neighbourhoodIllustration from './neighbourhood.svg';
 import { filterProviders, sortProviders } from './filter.js';
 import { readSavedIds, writeSavedIds, hasSeenSplash, markSplashSeen } from './storage.js';
-import { SplashScreen } from './components/SplashScreen.jsx';
-import { Header } from './components/Header.jsx';
-import { ProviderCard } from './components/ProviderCard.jsx';
-import { ProviderDialog } from './components/ProviderDialog.jsx';
-import { ContactView } from './components/ContactView.jsx';
+import { SplashScreen } from './components/layout/SplashScreen.jsx';
+import { Header } from './components/layout/Header.jsx';
+import { Footer } from './components/layout/Footer.jsx';
+import { HomeView } from './components/home/HomeView.jsx';
+import { ProviderCard } from './components/providers/ProviderCard.jsx';
+import { ProviderDialog } from './components/providers/ProviderDialog.jsx';
+import { ContactView } from './components/contact/ContactView.jsx';
+import {
+  EmptySavedIllustration,
+  EmptySearchIllustration,
+  ErrorIllustration
+} from './components/illustrations/EditorialIllustrations.jsx';
 
 const ROUTES = new Set(['home', 'providers', 'saved', 'contact']);
 
@@ -28,6 +35,20 @@ function shouldShowInitialSplash() {
     return false;
   }
   return !hasSeenSplash();
+}
+
+function runViewTransition(update) {
+  if (
+    typeof document !== 'undefined' &&
+    typeof document.startViewTransition === 'function' &&
+    !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  ) {
+    document.startViewTransition(() => {
+      flushSync(update);
+    });
+  } else {
+    update();
+  }
 }
 
 export function App() {
@@ -54,7 +75,11 @@ export function App() {
 
   useEffect(() => {
     function handleHashChange() {
-      setRoute(getRouteFromHash());
+      const next = getRouteFromHash();
+      runViewTransition(() => {
+        setRoute(next);
+      });
+      window.scrollTo({ top: 0, behavior: 'instant' });
     }
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
@@ -102,11 +127,34 @@ export function App() {
     return sortProviders(filtered, sort);
   }, [baseList, query, category, sort]);
 
+  // Give providers in the same category subtle visual variation
+  const categoryVariantMap = useMemo(() => {
+    const seen = new Map();
+    const map = new Map();
+    providers.forEach((p) => {
+      const count = seen.get(p.category) || 0;
+      map.set(p.id, count % 2);
+      seen.set(p.category, count + 1);
+    });
+    return map;
+  }, [providers]);
+
   const hasActiveFilters = query.length > 0 || category.length > 0;
 
   function resetFilters() {
     setQuery('');
     setCategory('');
+  }
+
+  function navigateToProviders(selectedCategory = '') {
+    runViewTransition(() => {
+      setQuery('');
+      setCategory(selectedCategory);
+      setSort('default');
+      setRoute('providers');
+    });
+    window.location.hash = '#providers';
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
   function toggleSaved(id) {
@@ -137,7 +185,10 @@ export function App() {
   function handleContactProvider(providerId) {
     setContactProviderId(providerId);
     window.location.hash = '#contact';
-    setRoute('contact');
+    runViewTransition(() => {
+      setRoute('contact');
+    });
+    window.scrollTo({ top: 0, behavior: 'instant' });
     window.requestAnimationFrame(() => {
       const heading = document.getElementById('contact-heading');
       if (heading) {
@@ -148,173 +199,192 @@ export function App() {
   }
 
   const isSavedView = route === 'saved';
-  const showDirectory = route === 'home' || route === 'providers' || route === 'saved';
+  const showDirectory = route === 'providers' || route === 'saved';
   const resultLabel = `${visibleProviders.length} result${visibleProviders.length !== 1 ? 's' : ''}`;
 
   return (
     <div className="app-shell">
       {showSplash && <SplashScreen onDismiss={dismissSplash} />}
 
-      <a className="skip-link" href="#main-content">Skip to main content</a>
+      <a className="skip-link" href="#main-content">
+        Skip to main content
+      </a>
 
       <Header route={route} savedCount={validSavedCount} />
 
-      <main id="main-content" className="container main-content">
+      <main id="main-content" className="main-content">
         {route === 'home' && (
-          <section className="intro-band" aria-labelledby="intro-heading">
-            <div className="intro-copy">
-              <h1 id="intro-heading" className="intro-heading">Home services, close to you.</h1>
-              <p className="intro-text">
-                Find local home-service listings across Bengaluru, Mysuru, Hubballi and Mangaluru.
-              </p>
-              <a className="intro-cta" href="#providers">
-                <span>Browse providers</span>
-                <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
-              </a>
-            </div>
-            <div className="intro-visual" aria-hidden="true">
-              <img
-                src={neighbourhoodIllustration}
-                alt=""
-                className="intro-illustration"
-              />
-            </div>
-          </section>
+          <HomeView
+            onExploreAll={() => navigateToProviders('')}
+            onSelectCategory={(cat) => navigateToProviders(cat)}
+          />
         )}
 
         {showDirectory && (
-          <section className="directory-section" aria-labelledby="directory-heading">
-            <div className="directory-head">
-              {route === 'home' ? (
-                <h2 id="directory-heading" className="directory-heading">
-                  Service providers
-                </h2>
-              ) : (
-                <h1 id="directory-heading" className="directory-heading page-heading">
-                  {isSavedView ? 'Saved providers' : 'Service providers'}
-                </h1>
+          <section className="directory-page route-view" aria-labelledby="directory-heading">
+            <div className="container">
+              <div className="page-header-row">
+                <div>
+                  <span className="eyebrow">{isSavedView ? 'Shortlist' : 'Directory'}</span>
+                  <h1 id="directory-heading" className="page-heading">
+                    {isSavedView ? (
+                      <>
+                        Your saved <span className="editorial-accent">professionals.</span>
+                      </>
+                    ) : (
+                      <>
+                        Find your <span className="editorial-accent">professional.</span>
+                      </>
+                    )}
+                  </h1>
+                </div>
+
+                {status === 'ready' && (
+                  <p className="result-count" aria-live="polite" aria-atomic="true">
+                    {resultLabel}
+                  </p>
+                )}
+              </div>
+
+              {(!isSavedView || savedProviders.length > 0 || status !== 'ready') && (
+                <div className="controls-bar" role="search" aria-label="Filter service providers">
+                  <label className="control-field search-field">
+                    <Search size={17} strokeWidth={1.9} className="control-icon" aria-hidden="true" />
+                    <span className="sr-only">Search by name, city or category</span>
+                    <input
+                      type="search"
+                      value={query}
+                      placeholder="Search by name, city or category"
+                      onChange={(event) => setQuery(event.target.value)}
+                    />
+                  </label>
+
+                  <label className="control-field category-field">
+                    <LayoutGrid size={16} strokeWidth={1.9} className="control-icon" aria-hidden="true" />
+                    <span className="sr-only">Category</span>
+                    <select
+                      aria-label="Category"
+                      value={category}
+                      onChange={(event) => setCategory(event.target.value)}
+                    >
+                      <option value="">All categories</option>
+                      {categories.map((item) => (
+                        <option key={item} value={item}>
+                          {item}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown size={15} strokeWidth={1.9} className="control-chevron" aria-hidden="true" />
+                  </label>
+
+                  <label className="control-field sort-field">
+                    <ArrowDownWideNarrow size={16} strokeWidth={1.9} className="control-icon" aria-hidden="true" />
+                    <span className="sr-only">Sort providers</span>
+                    <select
+                      aria-label="Sort providers"
+                      value={sort}
+                      onChange={(event) => setSort(event.target.value)}
+                    >
+                      <option value="default">Default order</option>
+                      <option value="rating">Highest rated</option>
+                      <option value="price">Lowest price</option>
+                    </select>
+                    <ChevronDown size={15} strokeWidth={1.9} className="control-chevron" aria-hidden="true" />
+                  </label>
+
+                  {hasActiveFilters && (
+                    <button type="button" className="reset-inline-btn" onClick={resetFilters}>
+                      <RotateCcw size={14} strokeWidth={2} aria-hidden="true" />
+                      <span>Reset</span>
+                    </button>
+                  )}
+                </div>
               )}
 
-              {status === 'ready' && (
-                <p className="result-count" aria-live="polite" aria-atomic="true">
-                  {resultLabel}
-                </p>
+              {status === 'loading' && (
+                <div className="providers-grid" role="status" aria-label="Loading service providers">
+                  {[0, 1, 2, 3, 4, 5].map((i) => (
+                    <div key={i} className="skeleton-card">
+                      <div className="skeleton-visual skeleton-shimmer" />
+                      <div className="skeleton-lines">
+                        <div className="skeleton-line w-40 skeleton-shimmer" />
+                        <div className="skeleton-line w-70 skeleton-shimmer" />
+                        <div className="skeleton-line w-90 skeleton-shimmer" />
+                        <div className="skeleton-line w-50 skeleton-shimmer" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {status === 'error' && (
+                <div className="state-card" role="alert">
+                  <ErrorIllustration />
+                  <h2>Couldn’t load providers</h2>
+                  <p>The local API request did not complete. Please try again.</p>
+                  <button type="button" className="btn-secondary" onClick={loadProviders}>
+                    Try again
+                  </button>
+                </div>
+              )}
+
+              {status === 'ready' && visibleProviders.length > 0 && (
+                <div className="providers-grid" aria-label="Provider results">
+                  {visibleProviders.map((provider) => (
+                    <ProviderCard
+                      key={provider.id}
+                      provider={provider}
+                      variant={categoryVariantMap.get(provider.id) || 0}
+                      saved={savedSet.has(provider.id)}
+                      onToggleSave={() => toggleSaved(provider.id)}
+                      onViewDetails={handleViewDetails}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {status === 'ready' && visibleProviders.length === 0 && (
+                <div className="state-card empty-state">
+                  {isSavedView && savedProviders.length === 0 ? (
+                    <>
+                      <EmptySavedIllustration />
+                      <h2>No saved providers yet</h2>
+                      <p>Keep your favourite services close by tapping the heart icon on any listing.</p>
+                      <a
+                        className="btn-primary"
+                        href="#providers"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigateToProviders('');
+                        }}
+                      >
+                        <span>Explore providers</span>
+                        <ArrowUpRight size={16} strokeWidth={2} className="btn-arrow" aria-hidden="true" />
+                      </a>
+                    </>
+                  ) : (
+                    <>
+                      <EmptySearchIllustration />
+                      <h2>{isSavedView ? 'No matching saved providers' : 'No providers found.'}</h2>
+                      <p>Try a different search term or reset your filters to view all listings.</p>
+                      <div className="empty-actions">
+                        {hasActiveFilters && (
+                          <button type="button" className="btn-secondary" onClick={resetFilters}>
+                            <RotateCcw size={15} strokeWidth={2} aria-hidden="true" />
+                            <span>Reset filters</span>
+                          </button>
+                        )}
+                        {isSavedView && (
+                          <a className="text-link text-link-underline" href="#providers">
+                            Explore providers
+                          </a>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
               )}
             </div>
-
-            {(!isSavedView || savedProviders.length > 0 || status !== 'ready') && (
-              <div className="controls-bar" role="search" aria-label="Filter service providers">
-                <label className="control-field search-field">
-                  <Search size={17} strokeWidth={2} className="control-icon" aria-hidden="true" />
-                  <span className="sr-only">Search by name, city or category</span>
-                  <input
-                    type="search"
-                    value={query}
-                    placeholder="Search by name, city or category"
-                    onChange={(event) => setQuery(event.target.value)}
-                  />
-                </label>
-
-                <label className="control-field category-field">
-                  <LayoutGrid size={16} strokeWidth={2} className="control-icon" aria-hidden="true" />
-                  <span className="sr-only">Category</span>
-                  <select
-                    aria-label="Category"
-                    value={category}
-                    onChange={(event) => setCategory(event.target.value)}
-                  >
-                    <option value="">All categories</option>
-                    {categories.map((item) => (
-                      <option key={item} value={item}>{item}</option>
-                    ))}
-                  </select>
-                  <ChevronDown size={15} strokeWidth={2} className="control-chevron" aria-hidden="true" />
-                </label>
-
-                <label className="control-field sort-field">
-                  <ArrowDownWideNarrow size={16} strokeWidth={2} className="control-icon" aria-hidden="true" />
-                  <span className="sr-only">Sort providers</span>
-                  <select
-                    aria-label="Sort providers"
-                    value={sort}
-                    onChange={(event) => setSort(event.target.value)}
-                  >
-                    <option value="default">Default order</option>
-                    <option value="rating">Highest rated</option>
-                    <option value="price">Lowest price</option>
-                  </select>
-                  <ChevronDown size={15} strokeWidth={2} className="control-chevron" aria-hidden="true" />
-                </label>
-
-                {hasActiveFilters && (
-                  <button type="button" className="reset-inline-btn" onClick={resetFilters}>
-                    <RotateCcw size={14} strokeWidth={2} aria-hidden="true" />
-                    <span>Reset</span>
-                  </button>
-                )}
-              </div>
-            )}
-
-            {status === 'loading' && (
-              <div className="state-card" role="status">
-                <p>Loading service providers…</p>
-              </div>
-            )}
-
-            {status === 'error' && (
-              <div className="state-card" role="alert">
-                <h2>Couldn’t load providers</h2>
-                <p>The local API request did not complete. Please try again.</p>
-                <button type="button" className="btn-secondary" onClick={loadProviders}>
-                  Try again
-                </button>
-              </div>
-            )}
-
-            {status === 'ready' && visibleProviders.length > 0 && (
-              <div className="providers-grid" aria-label="Provider results">
-                {visibleProviders.map((provider) => (
-                  <ProviderCard
-                    key={provider.id}
-                    provider={provider}
-                    saved={savedSet.has(provider.id)}
-                    onToggleSave={() => toggleSaved(provider.id)}
-                    onViewDetails={handleViewDetails}
-                  />
-                ))}
-              </div>
-            )}
-
-            {status === 'ready' && visibleProviders.length === 0 && (
-              <div className="state-card empty-state">
-                {isSavedView && savedProviders.length === 0 ? (
-                  <>
-                    <h2>No saved providers yet</h2>
-                    <p>Select Save on any provider card to keep a shortlist in this browser.</p>
-                    <a className="btn-primary" href="#providers">
-                      <span>Browse providers</span>
-                      <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
-                    </a>
-                  </>
-                ) : (
-                  <>
-                    <h2>{isSavedView ? 'No matching saved providers' : 'No matching providers'}</h2>
-                    <p>Try a different search term or reset your filters to view all listings.</p>
-                    <div className="empty-actions">
-                      {hasActiveFilters && (
-                        <button type="button" className="btn-secondary" onClick={resetFilters}>
-                          <RotateCcw size={15} strokeWidth={2} aria-hidden="true" />
-                          <span>Reset filters</span>
-                        </button>
-                      )}
-                      {isSavedView && (
-                        <a className="text-link" href="#providers">Browse providers</a>
-                      )}
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
           </section>
         )}
 
@@ -328,12 +398,7 @@ export function App() {
         )}
       </main>
 
-      <footer className="site-footer">
-        <div className="container footer-inner">
-          <p>GetMyServ · Fictional sample listings for demonstration only.</p>
-          <p className="footer-note">No bookings, real reviews, or data transmission.</p>
-        </div>
-      </footer>
+      <Footer />
 
       {selectedProvider && (
         <ProviderDialog

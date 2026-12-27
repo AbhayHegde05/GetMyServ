@@ -12,11 +12,17 @@ const EXECUTION_REPORT = new URL('./execution.md', import.meta.url);
 const DIST_INDEX = new URL('../dist/index.html', import.meta.url);
 
 const VIEWPORTS = [
+  { name: 'desktop-hd', width: 1920, height: 1080 },
+  { name: 'desktop-laptop', width: 1366, height: 768 },
   { name: 'desktop', width: 1366, height: 900 },
   { name: 'tablet', width: 768, height: 1024 },
   { name: 'phone', width: 393, height: 852 },
   { name: 'small-phone', width: 320, height: 720 }
 ];
+
+function screenshotPath(file) {
+  return path.join(SCREENSHOT_DIR.pathname.replace(/^\/([A-Za-z]:)/, '$1'), file);
+}
 
 function findExecutablePath() {
   if (process.env.CHROME_PATH) {
@@ -29,8 +35,8 @@ function findExecutablePath() {
   const candidates = [
     'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
     'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
     'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
     '/usr/bin/google-chrome',
     '/usr/bin/chromium',
     '/usr/bin/chromium-browser',
@@ -63,7 +69,7 @@ async function getCardSummaries(page) {
     cards.map((card) => ({
       name: card.querySelector('.card-title')?.textContent?.trim() || '',
       category: card.querySelector('.card-category')?.textContent?.trim() || '',
-      city: card.querySelector('.card-facts .fact span')?.textContent?.trim() || '',
+      city: card.querySelector('.card-city span')?.textContent?.trim() || '',
       price: Number(
         (card.querySelector('.price-value')?.textContent || '').replace(/[^\d]/g, '')
       )
@@ -110,7 +116,7 @@ function writeExecutionReport({ runDate, browserVersion, executablePath, tcResul
     '| --- | --- | --- | --- |',
     ...tcResults.map((r) => `| ${r.id} | ${escapeCell(r.description)} | ${r.status} | ${escapeCell(r.actual)} |`),
     '',
-    '## Additional automated checks',
+    '## Additional automated & redesign regression checks',
     '',
     '| ID | Check | Status | Observed result |',
     '| --- | --- | --- | --- |',
@@ -120,12 +126,21 @@ function writeExecutionReport({ runDate, browserVersion, executablePath, tcResul
     '',
     'Captured during this run under `qa/screenshots/`:',
     '',
+    '- `splash-1366x768.png`',
+    '- `home-1366x768.png`',
+    '- `home-hotspot-1366x768.png`',
+    '- `home-carousel-1366x768.png`',
+    '- `home-how-1366x768.png`',
+    '- `home-closing-1366x768.png`',
     '- `home-1366x900.png`',
     '- `providers-1366x900.png`',
+    '- `filtered-1366x900.png`',
     '- `dialog-1366x900.png`',
+    '- `saved-1366x900.png`',
     '- `contact-1366x900.png`',
     '- `home-768x1024.png`',
     '- `home-393x852.png`',
+    '- `providers-393x852.png`',
     '- `home-320x720.png`',
     '- `providers-320x720.png`',
     '- `saved-320x720.png`',
@@ -175,12 +190,13 @@ async function main() {
 
     browser = await chromium.launch({
       headless: true,
+      args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
       ...(executablePath ? { executablePath } : {})
     });
     browserVersion = `Chromium ${browser.version()}`;
 
     const context = await browser.newContext({
-      viewport: { width: 1366, height: 900 },
+      viewport: { width: 1366, height: 768 },
       reducedMotion: 'no-preference'
     });
     const page = await context.newPage();
@@ -199,17 +215,28 @@ async function main() {
       }
     });
 
-    // ADD-01: Splash screen behavior (direct home, click dismiss, skip on section, skip on reduced motion, skip on repeat)
+    // ADD-01: Splash screen behavior (direct home, click dismiss, skip on repeat, direct section, reduced motion)
     await runCase(extraResults, 'ADD-01', 'Brand splash shows on first direct home visit and skips on repeat, direct section link, and reduced motion', async () => {
+      const splashShotCtx = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'no-preference' });
+      try {
+        const shotPage = await splashShotCtx.newPage();
+        await shotPage.goto(baseUrl, { waitUntil: 'load' });
+        await shotPage.locator('.splash').waitFor({ state: 'visible', timeout: 2000 });
+        await shotPage.waitForTimeout(950);
+        await shotPage.screenshot({ path: screenshotPath('splash-1366x768.png') });
+      } finally {
+        await splashShotCtx.close();
+      }
+
       await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
       const splash = page.locator('.splash');
       await splash.waitFor({ state: 'visible', timeout: 2000 });
       await splash.click();
-      await splash.waitFor({ state: 'detached', timeout: 1000 });
-      await page.locator('.provider-card').first().waitFor({ state: 'visible', timeout: 3000 });
+      await splash.waitFor({ state: 'detached', timeout: 1500 });
+      await page.locator('#intro-heading').waitFor({ state: 'visible', timeout: 3000 });
 
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await page.locator('.provider-card').first().waitFor({ state: 'visible', timeout: 3000 });
+      await page.locator('#intro-heading').waitFor({ state: 'visible', timeout: 3000 });
       assert.equal(await page.locator('.splash').count(), 0, 'Splash should not appear on repeat visit in same tab');
 
       const sectionCtx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
@@ -227,16 +254,94 @@ async function main() {
         const reducedPage = await reducedCtx.newPage();
         await reducedPage.goto(baseUrl, { waitUntil: 'domcontentloaded' });
         assert.equal(await reducedPage.locator('.splash').count(), 0, 'Splash should be skipped when prefers-reduced-motion is reduce');
-        await reducedPage.locator('.provider-card').first().waitFor({ state: 'visible', timeout: 3000 });
+        await reducedPage.locator('#intro-heading').waitFor({ state: 'visible', timeout: 3000 });
       } finally {
         await reducedCtx.close();
       }
 
-      return 'Visible and click-dismissible on first direct home load; skipped on reload, #providers, and reduced motion.';
+      return 'Visible, animated, and click-dismissible on first direct home load; skipped on reload, #providers, and reduced motion.';
     });
 
-    // Five required manual cases automated separately
+    // ADD-11: Homepage visual architecture (no full provider grid, 3D stage, Explore providers CTA, carousel, hotspots)
+    await runCase(extraResults, 'ADD-11', 'Homepage shows introductory 3D experience without duplicating directory grid, and CTA/carousel/hotspots navigate to #providers', async () => {
+      await page.setViewportSize({ width: 1366, height: 768 });
+      await page.goto(`${baseUrl}/#home`, { waitUntil: 'domcontentloaded' });
+      await page.locator('#intro-heading').waitFor({ state: 'visible', timeout: 3000 });
+      await page.waitForTimeout(900); // allow lazy 3D scene to render first frame
+      assert.equal(await page.locator('.provider-card').count(), 0, 'Homepage must not duplicate provider directory');
+
+      const fold = await page.evaluate(() => {
+        const heading = document.querySelector('#intro-heading')?.getBoundingClientRect();
+        const cta = document.querySelector('.intro-cta')?.getBoundingClientRect();
+        const stage = document.querySelector('.house-stage')?.getBoundingClientRect();
+        return {
+          headingBottom: Math.round(heading?.bottom || 0),
+          ctaBottom: Math.round(cta?.bottom || 0),
+          stageTop: Math.round(stage?.top || 0),
+          stageHeight: Math.round(stage?.height || 0)
+        };
+      });
+      assert.ok(fold.headingBottom < 768, 'Hero heading must fit above 768px fold');
+      assert.ok(fold.ctaBottom < 768, 'Explore providers CTA must fit above 768px fold');
+      assert.ok(fold.stageHeight > 220, '3D miniature house stage must be visibly rendered');
+      await page.screenshot({ path: screenshotPath('home-1366x768.png') });
+
+      // Hover accessible Electrical hotspot to inspect glowing lamp & tooltip
+      await page.locator('.hotspot-strip').getByRole('button', { name: 'Electrical', exact: true }).hover();
+      await page.waitForTimeout(550);
+      await page.screenshot({ path: screenshotPath('home-hotspot-1366x768.png') });
+      await page.mouse.move(10, 10);
+
+      // Capture carousel & how-it-works & closing CTA
+      await page.locator('#services-showcase').scrollIntoViewIfNeeded();
+      await page.waitForTimeout(250);
+      await page.screenshot({ path: screenshotPath('home-carousel-1366x768.png') });
+
+      // Test carousel next button scrolls track
+      const initialScroll = await page.locator('.carousel-track').evaluate((el) => el.scrollLeft);
+      await page.getByRole('button', { name: 'Next service' }).click();
+      await page.waitForTimeout(550);
+      const afterScroll = await page.locator('.carousel-track').evaluate((el) => el.scrollLeft);
+      assert.ok(afterScroll > initialScroll, 'Carousel next button should advance scroll position');
+
+      await page.locator('.how-section').scrollIntoViewIfNeeded();
+      await page.getByRole('tab', { name: /Compare/i }).click();
+      await page.waitForTimeout(450);
+      await page.screenshot({ path: screenshotPath('home-how-1366x768.png') });
+
+      await page.locator('.closing-section').scrollIntoViewIfNeeded();
+      await page.waitForTimeout(250);
+      await page.screenshot({ path: screenshotPath('home-closing-1366x768.png') });
+
+      // Clicking a carousel card opens #providers pre-filtered to that category
+      await page.locator('#services-showcase').scrollIntoViewIfNeeded();
+      await page.locator('.service-slide', { hasText: 'Plumbing' }).click();
+      await page.locator('.provider-card').first().waitFor({ state: 'visible', timeout: 3000 });
+      assert.ok(page.url().endsWith('#providers'));
+      assert.equal(await page.locator('select[aria-label="Category"]').inputValue(), 'Plumbing');
+      assert.deepEqual(await getCardNames(page), ['BlueDrop', 'Flow Fix']);
+
+      // Explore providers CTA opens all 10 providers
+      await page.goto(`${baseUrl}/#home`, { waitUntil: 'domcontentloaded' });
+      await page.locator('.intro-cta').click();
+      await page.locator('.provider-card').first().waitFor({ state: 'visible', timeout: 3000 });
+      assert.ok(page.url().endsWith('#providers'));
+      assert.equal(await page.locator('.provider-card').count(), 10);
+
+      // Accessible hotspot click filters providers
+      await page.goto(`${baseUrl}/#home`, { waitUntil: 'domcontentloaded' });
+      await page.locator('.hotspot-strip').getByRole('button', { name: 'AC Repair', exact: true }).click();
+      await page.locator('.provider-card').first().waitFor({ state: 'visible', timeout: 3000 });
+      assert.equal(await page.locator('select[aria-label="Category"]').inputValue(), 'AC Repair');
+      assert.deepEqual(await getCardNames(page), ['Chill Point']);
+
+      return 'Hero/CTA/3D stage fit above 1366×768 fold; no duplicate directory on home; carousel, hotspot, and CTA route correctly to #providers.';
+    });
+
+    // Five required manual cases automated separately on #providers
+    await page.setViewportSize({ width: 1366, height: 900 });
     await page.goto(`${baseUrl}/#providers`, { waitUntil: 'domcontentloaded' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
     await page.locator('.provider-card').first().waitFor({ state: 'visible', timeout: 3000 });
 
     const countApiCallsBeforeFilter = (req) => {
@@ -268,6 +373,7 @@ async function main() {
       const names = await getCardNames(page);
       assert.deepEqual(names, ['Volt Works', 'Chill Point', 'Fresh Floor']);
       assert.equal((await resultCount.textContent())?.trim(), '3 results');
+      await page.screenshot({ path: screenshotPath('filtered-1366x900.png') });
       return 'Returned Volt Works, Chill Point, Fresh Floor (3 results).';
     });
 
@@ -308,28 +414,33 @@ async function main() {
 
     // ADD-02: Hash routing, active aria-current, and browser Back
     await runCase(extraResults, 'ADD-02', 'Hash routes (#home, #providers, #saved, #contact), aria-current and Back work', async () => {
-      await page.getByRole('link', { name: 'Home', exact: true }).click();
+      await page.locator('.site-nav').getByRole('link', { name: 'Home', exact: true }).click();
+      await page.locator('.home-hero').waitFor({ state: 'visible', timeout: 2000 });
       assert.ok(page.url().endsWith('#home'));
       assert.equal(await page.locator('.nav-link.active').getAttribute('aria-current'), 'page');
-      assert.equal(await page.locator('.intro-band').count(), 1);
+      assert.equal(await page.locator('.home-hero').count(), 1);
 
-      await page.getByRole('link', { name: 'Providers', exact: true }).click();
+      await page.locator('.site-nav').getByRole('link', { name: 'Providers', exact: true }).click();
+      await page.locator('.directory-page').waitFor({ state: 'visible', timeout: 2000 });
       assert.ok(page.url().endsWith('#providers'));
-      assert.equal(await page.locator('.intro-band').count(), 0);
+      assert.equal(await page.locator('.home-hero').count(), 0);
 
-      await page.getByRole('link', { name: /Saved/ }).click();
+      await page.locator('.site-nav').getByRole('link', { name: /Saved/ }).click();
       assert.ok(page.url().endsWith('#saved'));
       assert.equal(await page.locator('.nav-link.active').getAttribute('aria-current'), 'page');
 
-      await page.getByRole('link', { name: 'Contact', exact: true }).click();
+      await page.locator('.site-nav').getByRole('link', { name: 'Contact', exact: true }).click();
+      await page.locator('.contact-page').waitFor({ state: 'visible', timeout: 2000 });
       assert.ok(page.url().endsWith('#contact'));
       assert.equal(await page.locator('.nav-link.active').getAttribute('aria-current'), 'page');
 
       await page.goBack();
+      await page.waitForTimeout(100);
       assert.ok(page.url().endsWith('#saved'));
       await page.goBack();
+      await page.locator('.provider-card').first().waitFor({ state: 'visible', timeout: 3000 });
       assert.ok(page.url().endsWith('#providers'));
-      return 'All 4 hash routes render cleanly with aria-current="page"; #providers hides intro band; Back navigates history.';
+      return 'All 4 hash routes render cleanly with aria-current="page"; Back navigates history accurately.';
     });
 
     // ADD-03: Sorting
@@ -360,9 +471,12 @@ async function main() {
       assert.deepEqual(JSON.parse(raw), [1, 3]);
 
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await page.getByRole('link', { name: /Saved/ }).click();
+      await page.locator('.site-nav').getByRole('link', { name: /Saved/ }).click();
+      await page.locator('#directory-heading', { hasText: /saved/i }).waitFor({ state: 'visible', timeout: 3000 });
       await page.locator('.provider-card').first().waitFor({ state: 'visible' });
       assert.deepEqual(await getCardNames(page), ['Spark & Shine', 'BlueDrop']);
+      await page.waitForTimeout(450);
+      await page.screenshot({ path: screenshotPath('saved-1366x900.png') });
 
       await page.getByRole('button', { name: 'Remove Spark & Shine from saved' }).click();
       assert.deepEqual(await getCardNames(page), ['BlueDrop']);
@@ -374,15 +488,17 @@ async function main() {
 
       await page.evaluate(() => localStorage.setItem('getmyserv.savedProviderIds', '{malformed'));
       await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.locator('#directory-heading', { hasText: /saved/i }).waitFor({ state: 'visible', timeout: 3000 });
       await page.locator('.empty-state').waitFor({ state: 'visible' });
       assert.match((await page.locator('.empty-state').textContent()) || '', /No saved providers yet/);
-      return 'Stored [1,3], persisted across reload, removed items down to empty state with Browse link, and recovered from malformed JSON.';
+      await page.evaluate(() => localStorage.removeItem('getmyserv.savedProviderIds'));
+      return 'Stored [1,3], persisted across reload, removed items down to empty state, and recovered from malformed JSON.';
     });
 
     // ADD-05: Details dialog keyboard dismissal, focus return, and Contact preselection
     await runCase(extraResults, 'ADD-05', 'Native dialog supports Escape, close button, focus return, and Contact preselection', async () => {
       await page.goto(`${baseUrl}/#providers`, { waitUntil: 'domcontentloaded' });
-      await page.locator('.provider-card').first().waitFor({ state: 'visible' });
+      await page.locator('.provider-card').first().waitFor({ state: 'visible', timeout: 3000 });
 
       const trigger = page.getByRole('button', { name: 'View details for Oak & Grain' });
       await trigger.click();
@@ -410,17 +526,27 @@ async function main() {
     });
 
     // ADD-06: Contact form validation, stale preview clearing, no writes
-    await runCase(extraResults, 'ADD-06', 'Contact form validates whitespace/email, clears stale preview on edit, and sends nothing', async () => {
+    await runCase(extraResults, 'ADD-06', 'Contact form requires phone, keeps email optional (validating if provided), clears stale preview on edit, and sends nothing', async () => {
       await page.locator('#contact-name').fill('   ');
+      await page.locator('#contact-phone').fill('   ');
       await page.locator('#contact-email').fill('invalid-email');
       await page.locator('#contact-message').fill('   ');
       await page.getByRole('button', { name: 'Preview enquiry' }).click();
       assert.equal(await page.locator('.preview-card').count(), 0);
-      assert.equal(await page.locator('.field-error').count(), 3);
+      assert.equal(await page.locator('.field-error').count(), 4);
 
+      // Phone must have valid 10–15 digits; blank email must be allowed
       await page.locator('#contact-name').fill('Ananya Rao');
-      await page.locator('#contact-email').fill('ananya.rao@example.com');
+      await page.locator('#contact-phone').fill('12345');
+      await page.locator('#contact-email').fill('');
       await page.locator('#contact-message').fill('Looking for shelf fitting this weekend.');
+      await page.getByRole('button', { name: 'Preview enquiry' }).click();
+      assert.equal(await page.locator('.preview-card').count(), 0);
+      assert.equal(await page.locator('#contact-phone-error').count(), 1);
+      assert.equal(await page.locator('#contact-email-error').count(), 0);
+
+      // Valid phone with blank optional email renders preview cleanly
+      await page.locator('#contact-phone').fill('98765 43210');
       await page.getByRole('button', { name: 'Preview enquiry' }).click();
 
       const preview = page.locator('.preview-card');
@@ -428,15 +554,16 @@ async function main() {
       const previewText = (await preview.textContent()) || '';
       assert.match(previewText, /Oak & Grain/);
       assert.match(previewText, /Ananya Rao/);
-      assert.match(previewText, /ananya\.rao@example\.com/);
+      assert.match(previewText, /98765 43210/);
+      assert.doesNotMatch(previewText, /Email/);
       assert.match(previewText, /nothing was sent/i);
 
       await page.locator('#contact-message').fill('Updated message text.');
       assert.equal(await page.locator('.preview-card').count(), 0, 'Preview should clear when editing any field');
 
       const stored = await page.evaluate(() => JSON.stringify(localStorage));
-      assert.ok(!stored.includes('ananya.rao@example.com'), 'Email must not be persisted in localStorage');
-      return 'Rejected whitespace/invalid email, rendered exact preview with nothing-sent notice, cleared preview on edit, and persisted nothing.';
+      assert.ok(!stored.includes('98765 43210'), 'Phone number must not be persisted in localStorage');
+      return 'Required valid phone, allowed blank email, rejected malformed optional email, rendered preview with phone, cleared on edit, and persisted nothing.';
     });
 
     // ADD-07: API failure and retry
@@ -465,15 +592,39 @@ async function main() {
       return '0 API requests during TC01–TC05 filtering; 0 POST/PUT/PATCH/DELETE requests across entire run.';
     });
 
-    // ADD-09: Responsive layouts + above-the-fold check + screenshots
-    await runCase(extraResults, 'ADD-09', 'Responsive layout has zero horizontal overflow across 1366, 768, 393, and 320 px viewports', async () => {
+    // ADD-12: WebGL fallback & mobile navigation toggle
+    await runCase(extraResults, 'ADD-12', 'Fallback SVG renders gracefully when WebGL is disabled, and mobile navigation menu works', async () => {
+      const noGlCtx = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' });
+      try {
+        const noGlPage = await noGlCtx.newPage();
+        await noGlPage.addInitScript(() => {
+          HTMLCanvasElement.prototype.getContext = () => null;
+        });
+        await noGlPage.goto(`${baseUrl}/#home`, { waitUntil: 'domcontentloaded' });
+        await noGlPage.locator('.house-fallback-svg').waitFor({ state: 'visible', timeout: 3000 });
+      } finally {
+        await noGlCtx.close();
+      }
+
+      await page.setViewportSize({ width: 393, height: 852 });
+      await page.goto(`${baseUrl}/#home`, { waitUntil: 'domcontentloaded' });
+      await page.getByRole('button', { name: 'Open navigation menu' }).click();
+      await page.locator('#mobile-nav-panel').waitFor({ state: 'visible' });
+      await page.locator('#mobile-nav-panel').getByRole('link', { name: 'Providers' }).click();
+      await page.locator('.provider-card').first().waitFor({ state: 'visible', timeout: 3000 });
+      assert.ok(page.url().endsWith('#providers'));
+      return 'Static isometric SVG fallback rendered with WebGL disabled; mobile drawer opened and routed to #providers.';
+    });
+
+    // ADD-09: Responsive layouts + screenshots
+    await runCase(extraResults, 'ADD-09', 'Responsive layout has zero horizontal overflow across 1920, 1366, 768, 393, and 320 px viewports', async () => {
       const overflowReport = [];
 
       for (const vp of VIEWPORTS) {
         await page.setViewportSize({ width: vp.width, height: vp.height });
         await page.goto(`${baseUrl}/#home`, { waitUntil: 'domcontentloaded' });
-        await page.locator('.provider-card').first().waitFor({ state: 'visible' });
-        await page.waitForTimeout(100);
+        await page.locator('#intro-heading').waitFor({ state: 'visible' });
+        await page.waitForTimeout(350);
 
         const metrics = await page.evaluate(() => ({
           scrollWidth: document.documentElement.scrollWidth,
@@ -484,40 +635,41 @@ async function main() {
           `Horizontal overflow on #home at ${vp.width}x${vp.height}: scrollWidth=${metrics.scrollWidth} > innerWidth=${metrics.innerWidth}`
         );
         overflowReport.push(`${vp.width}×${vp.height} ok`);
-        await page.screenshot({ path: path.join(SCREENSHOT_DIR.pathname.replace(/^\/([A-Za-z]:)/, '$1'), `home-${vp.width}x${vp.height}.png`) });
 
-        if (vp.width === 1366) {
-          const fold = await page.evaluate(() => {
-            const heading = document.querySelector('#intro-heading')?.getBoundingClientRect();
-            const search = document.querySelector('.controls-bar')?.getBoundingClientRect();
-            const firstCard = document.querySelector('.provider-card')?.getBoundingClientRect();
-            return {
-              headingBottom: Math.round(heading?.bottom || 0),
-              searchBottom: Math.round(search?.bottom || 0),
-              firstCardBottom: Math.round(firstCard?.bottom || 0)
-            };
-          });
-          assert.ok(fold.headingBottom < 900, 'Heading must be above the fold');
-          assert.ok(fold.searchBottom < 900, 'Filters must be above the fold');
-          assert.ok(fold.firstCardBottom < 900, `First card should fit above 900px fold (bottom=${fold.firstCardBottom})`);
-
+        if (vp.width === 1366 && vp.height === 900) {
+          await page.screenshot({ path: screenshotPath('home-1366x900.png') });
           await page.goto(`${baseUrl}/#providers`, { waitUntil: 'domcontentloaded' });
           await page.locator('.provider-card').first().waitFor({ state: 'visible' });
-          await page.screenshot({ path: path.join(SCREENSHOT_DIR.pathname.replace(/^\/([A-Za-z]:)/, '$1'), 'providers-1366x900.png') });
+          await page.screenshot({ path: screenshotPath('providers-1366x900.png') });
 
           await page.getByRole('button', { name: 'View details for Spark & Shine' }).click();
           await page.locator('dialog.provider-dialog').waitFor({ state: 'visible' });
-          await page.screenshot({ path: path.join(SCREENSHOT_DIR.pathname.replace(/^\/([A-Za-z]:)/, '$1'), 'dialog-1366x900.png') });
+          await page.waitForTimeout(250);
+          await page.screenshot({ path: screenshotPath('dialog-1366x900.png') });
+
           await page.getByRole('button', { name: 'Contact Spark & Shine' }).click();
           await page.locator('#contact-name').fill('Ananya Rao');
-          await page.locator('#contact-email').fill('ananya.rao@example.com');
+          await page.locator('#contact-phone').fill('98765 43210');
           await page.locator('#contact-message').fill('Looking for kitchen cleaning next Saturday.');
           await page.getByRole('button', { name: 'Preview enquiry' }).click();
           await page.locator('.preview-card').waitFor({ state: 'visible' });
-          await page.screenshot({ path: path.join(SCREENSHOT_DIR.pathname.replace(/^\/([A-Za-z]:)/, '$1'), 'contact-1366x900.png') });
+          await page.screenshot({ path: screenshotPath('contact-1366x900.png') });
+        }
+
+        if (vp.width === 768) {
+          await page.screenshot({ path: screenshotPath('home-768x1024.png') });
+        }
+
+        if (vp.width === 393) {
+          await page.screenshot({ path: screenshotPath('home-393x852.png') });
+          await page.goto(`${baseUrl}/#providers`, { waitUntil: 'domcontentloaded' });
+          await page.locator('.provider-card').first().waitFor({ state: 'visible' });
+          await page.screenshot({ path: screenshotPath('providers-393x852.png') });
         }
 
         if (vp.width === 320) {
+          await page.screenshot({ path: screenshotPath('home-320x720.png') });
+
           await page.goto(`${baseUrl}/#providers`, { waitUntil: 'domcontentloaded' });
           await page.locator('.provider-card').first().waitFor({ state: 'visible' });
           const pMetrics = await page.evaluate(() => ({
@@ -525,20 +677,21 @@ async function main() {
             innerWidth: window.innerWidth
           }));
           assert.ok(pMetrics.scrollWidth <= pMetrics.innerWidth, `Horizontal overflow on #providers at 320px: ${pMetrics.scrollWidth} > ${pMetrics.innerWidth}`);
-          await page.screenshot({ path: path.join(SCREENSHOT_DIR.pathname.replace(/^\/([A-Za-z]:)/, '$1'), 'providers-320x720.png') });
+          await page.screenshot({ path: screenshotPath('providers-320x720.png') });
 
           await page.goto(`${baseUrl}/#saved`, { waitUntil: 'domcontentloaded' });
           await page.locator('.empty-state').waitFor({ state: 'visible' });
+          await page.waitForTimeout(450);
           const sMetrics = await page.evaluate(() => ({
             scrollWidth: document.documentElement.scrollWidth,
             innerWidth: window.innerWidth
           }));
           assert.ok(sMetrics.scrollWidth <= sMetrics.innerWidth, `Horizontal overflow on #saved at 320px: ${sMetrics.scrollWidth} > ${sMetrics.innerWidth}`);
-          await page.screenshot({ path: path.join(SCREENSHOT_DIR.pathname.replace(/^\/([A-Za-z]:)/, '$1'), 'saved-320x720.png') });
+          await page.screenshot({ path: screenshotPath('saved-320x720.png') });
         }
       }
 
-      return `Zero overflow (${overflowReport.join(', ')}); 1366×900 home shows heading, filters, and entire first card row above the fold.`;
+      return `Zero overflow (${overflowReport.join(', ')}).`;
     });
 
     // ADD-10: Console and page errors

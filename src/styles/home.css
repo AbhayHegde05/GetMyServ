@@ -1,0 +1,679 @@
+/* ============================================================
+   Homepage — Asymmetric Hero & Interactive Miniature Stage
+   ============================================================ */
+.home-hero {
+  position: relative;
+  padding: 20px 0 44px;
+  overflow-x: clip;
+}
+
+.hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.43fr) minmax(0, 0.57fr);
+  align-items: center;
+  gap: 24px 36px;
+  min-height: min(640px, calc(100svh - 128px));
+}
+
+.hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 12px 0;
+  z-index: 2;
+}
+
+.hero-heading {
+  font-size: clamp(42px, 5.4vw, 76px);
+  font-weight: 600;
+  letter-spacing: -0.042em;
+  line-height: 1.01;
+  color: var(--ink);
+  max-width: 11ch;
+}
+
+.hero-heading .editorial-accent {
+  display: block;
+  font-size: 1.15em;
+  font-weight: 400;
+  line-height: 0.94;
+  margin-top: 2px;
+  letter-spacing: -0.015em;
+}
+
+.hero-description {
+  font-size: clamp(15.5px, 1.2vw, 17.5px);
+  line-height: 1.6;
+  color: var(--muted);
+  max-width: 36ch;
+}
+
+.hero-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 6px;
+}
+
+.hero-scroll-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+  padding: 8px 2px;
+  transition: color var(--dur-fast) var(--ease-soft);
+}
+
+.hero-scroll-link:hover {
+  color: var(--forest);
+}
+
+.hero-scroll-link svg {
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.hero-scroll-link:hover svg {
+  transform: translateY(2px);
+}
+
+/* Interactive 3D House Stage — seamless against porcelain */
+.hero-stage-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+.house-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.18 / 1;
+  max-height: 580px;
+  cursor: default;
+  touch-action: pan-y;
+}
+
+.house-stage.is-hovering-hotspot {
+  cursor: pointer;
+}
+
+.house-stage canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+}
+
+/* Soft porcelain pedestal glow behind house (subtle tonal separation, not a blob) */
+.house-stage::before {
+  content: "";
+  position: absolute;
+  inset: 10% 6% 8%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(232, 238, 230, 0.72) 0%, rgba(247, 245, 239, 0) 70%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.house-stage > *:not(.house-tooltip) {
+  position: relative;
+  z-index: 1;
+}
+
+/* Crisp HTML tooltip pinned to projected 3D hotspot */
+.house-tooltip {
+  position: absolute;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 13px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 26px rgba(23, 61, 52, 0.14);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  pointer-events: none;
+  white-space: nowrap;
+  transform: translate(-50%, -125%);
+  transition: opacity 160ms var(--ease-soft);
+}
+
+.house-tooltip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--terracotta);
+}
+
+.house-tooltip-room {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* Subtle accessible room/category selector bar below the miniature */
+.hotspot-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 4px;
+  padding-top: 8px;
+}
+
+.hotspot-trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: var(--radius-xs);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted);
+  transition:
+    color var(--dur-fast) var(--ease-soft),
+    background-color var(--dur-fast) var(--ease-soft);
+}
+
+.hotspot-trigger-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--border-strong);
+  transition: background-color var(--dur-fast) var(--ease-soft), transform var(--dur-fast) var(--ease-out);
+}
+
+.hotspot-trigger:hover,
+.hotspot-trigger:focus-visible,
+.hotspot-trigger.is-active {
+  color: var(--forest);
+  background: rgba(232, 238, 230, 0.65);
+}
+
+.hotspot-trigger:hover .hotspot-trigger-dot,
+.hotspot-trigger:focus-visible .hotspot-trigger-dot,
+.hotspot-trigger.is-active .hotspot-trigger-dot {
+  background: var(--terracotta);
+  transform: scale(1.25);
+}
+
+.house-fallback-svg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.house-loading {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+
+/* ============================================================
+   Section 2 — Service Discovery Editorial Carousel
+   ============================================================ */
+.services-section {
+  padding: 68px 0 76px;
+  border-top: 1px solid var(--divider);
+  background: var(--surface-warm);
+}
+
+.section-top-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 34px;
+}
+
+.section-heading {
+  font-size: clamp(32px, 3.8vw, 50px);
+  font-weight: 600;
+  letter-spacing: -0.036em;
+  line-height: 1.06;
+  color: var(--ink);
+  margin-top: 10px;
+}
+
+.section-sub {
+  margin-top: 10px;
+  font-size: 16px;
+  color: var(--muted);
+  max-width: 44ch;
+}
+
+.carousel-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.carousel-btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  transition:
+    background-color var(--dur-fast) var(--ease-soft),
+    border-color var(--dur-fast) var(--ease-soft),
+    color var(--dur-fast) var(--ease-soft),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.carousel-btn:hover:not(:disabled) {
+  background: var(--forest);
+  border-color: var(--forest);
+  color: #FBF9F4;
+  transform: scale(1.04);
+}
+
+.carousel-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.carousel-track-wrap {
+  position: relative;
+}
+
+.carousel-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 60px) / 3.28);
+  gap: 20px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 2px;
+  padding: 6px 2px 20px;
+  scrollbar-width: none;
+  cursor: grab;
+  user-select: none;
+}
+
+.carousel-track::-webkit-scrollbar {
+  display: none;
+}
+
+.carousel-track.is-dragging {
+  cursor: grabbing;
+  scroll-snap-type: none;
+}
+
+.service-slide {
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  border-radius: var(--radius-lg);
+  padding: 22px 22px 20px;
+  min-height: 368px;
+  position: relative;
+  transition:
+    transform var(--dur-mid) var(--ease-out),
+    box-shadow var(--dur-mid) var(--ease-out);
+}
+
+.service-slide:hover {
+  transform: translateY(-5px);
+  box-shadow: var(--shadow-hover);
+}
+
+.service-slide-num {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--ink-soft);
+  opacity: 0.65;
+}
+
+.service-slide-visual {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 10px 0 6px;
+}
+
+.service-slide-visual svg {
+  width: 100%;
+  max-width: 220px;
+  height: auto;
+  transition: transform 420ms var(--ease-out);
+}
+
+.service-slide:hover .service-slide-visual svg {
+  transform: translateY(-6px) rotate(-1.6deg) scale(1.03);
+}
+
+.service-slide-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+}
+
+.service-slide-title {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+  line-height: 1.15;
+}
+
+.service-slide-desc {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--ink-soft);
+  opacity: 0.85;
+}
+
+.service-slide-arrow {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--forest);
+  flex-shrink: 0;
+  transition:
+    background-color var(--dur-fast) var(--ease-soft),
+    color var(--dur-fast) var(--ease-soft),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.service-slide:hover .service-slide-arrow {
+  background: var(--forest);
+  color: #FBF9F4;
+  transform: translate(2px, -2px);
+}
+
+/* ============================================================
+   Section 3 — How It Works (Asymmetric Editorial Bento)
+   ============================================================ */
+.how-section {
+  padding: 76px 0 80px;
+  background: var(--bg-porcelain);
+}
+
+.how-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: 40px 56px;
+  align-items: center;
+  margin-top: 34px;
+}
+
+.how-visual-panel {
+  border-radius: var(--radius-xl);
+  background: var(--bg-sage);
+  padding: 0;
+  aspect-ratio: 460 / 350;
+  display: block;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-subtle);
+}
+
+.how-visual-panel svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.how-steps {
+  display: flex;
+  flex-direction: column;
+}
+
+.how-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 14px;
+  padding: 22px 16px 22px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  transition: background-color var(--dur-fast) var(--ease-soft);
+}
+
+.how-step:first-child {
+  border-top: 1px solid var(--border);
+}
+
+.how-step::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2.5px;
+  background: var(--terracotta);
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform var(--dur-mid) var(--ease-out);
+}
+
+.how-step:hover {
+  background: rgba(232, 238, 230, 0.35);
+}
+
+.how-step.is-active {
+  background: rgba(232, 238, 230, 0.55);
+}
+
+.how-step.is-active::before {
+  transform: scaleY(1);
+}
+
+.how-step-num {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 26px;
+  line-height: 1;
+  color: var(--terracotta);
+  padding-top: 2px;
+}
+
+.how-step-title {
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+}
+
+.how-step-desc {
+  margin-top: 4px;
+  font-size: 15px;
+  color: var(--muted);
+  max-width: 34ch;
+}
+
+/* ============================================================
+   Section 4 — Closing Forest-Green CTA Band
+   ============================================================ */
+.closing-section {
+  padding: 0 0 64px;
+  background: var(--bg-porcelain);
+}
+
+.closing-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  align-items: center;
+  gap: 24px 40px;
+  padding: 52px 56px;
+  border-radius: var(--radius-xl);
+  background: var(--forest);
+  color: #F7F5EF;
+  overflow: hidden;
+  position: relative;
+}
+
+.closing-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+  z-index: 2;
+}
+
+.closing-heading {
+  font-size: clamp(34px, 4.2vw, 54px);
+  font-weight: 600;
+  letter-spacing: -0.036em;
+  line-height: 1.04;
+  color: #F7F5EF;
+  max-width: 13ch;
+}
+
+.closing-heading .editorial-accent {
+  color: #EADCC6;
+  font-size: 1.14em;
+}
+
+.closing-visual {
+  display: flex;
+  justify-content: flex-end;
+  z-index: 1;
+}
+
+.closing-visual svg {
+  width: 100%;
+  max-width: 390px;
+  height: auto;
+}
+
+/* ============================================================
+   Responsive Homepage
+   ============================================================ */
+@media (max-width: 1120px) {
+  .hero-grid {
+    grid-template-columns: minmax(0, 0.45fr) minmax(0, 0.55fr);
+    min-height: 520px;
+  }
+
+  .carousel-track {
+    grid-auto-columns: calc((100% - 40px) / 2.35);
+  }
+}
+
+@media (max-width: 900px) {
+  .hero-grid {
+    grid-template-columns: 1fr;
+    min-height: auto;
+    gap: 18px;
+  }
+
+  .hero-copy {
+    padding: 8px 0 0;
+    max-width: 560px;
+  }
+
+  .house-stage {
+    max-height: 460px;
+  }
+
+  .how-layout {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+
+  .how-visual-panel {
+    aspect-ratio: 460 / 350;
+    padding: 0;
+  }
+
+  .closing-card {
+    grid-template-columns: 1fr;
+    padding: 40px 32px;
+    gap: 28px;
+  }
+
+  .closing-visual {
+    justify-content: center;
+  }
+}
+
+@media (max-width: 639px) {
+  .home-hero {
+    padding: 12px 0 32px;
+  }
+
+  .hero-heading {
+    font-size: clamp(38px, 10.6vw, 48px);
+  }
+
+  .house-stage {
+    aspect-ratio: 1.05 / 1;
+    max-height: 360px;
+  }
+
+  .hotspot-strip {
+    gap: 4px 6px;
+  }
+
+  .hotspot-trigger {
+    font-size: 12px;
+    padding: 5px 7px;
+  }
+
+  .services-section {
+    padding: 48px 0 54px;
+  }
+
+  .section-top-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 18px;
+    margin-bottom: 24px;
+  }
+
+  .carousel-track {
+    grid-auto-columns: 82%;
+    gap: 14px;
+  }
+
+  .service-slide {
+    min-height: 320px;
+    padding: 20px;
+  }
+
+  .how-section {
+    padding: 48px 0 54px;
+  }
+
+  .closing-section {
+    padding-bottom: 44px;
+  }
+
+  .closing-card {
+    padding: 32px 24px;
+    border-radius: var(--radius-lg);
+  }
+}
+
+@media (max-width: 390px) {
+  .carousel-track {
+    grid-auto-columns: 88%;
+  }
+
+  .closing-card {
+    padding: 28px 20px;
+  }
+}
